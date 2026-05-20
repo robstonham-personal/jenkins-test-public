@@ -52,9 +52,35 @@ for dirpath, _, files in os.walk(os.environ['JENKINS_HOME']):
         }
     }
 
-    writeFile(
-        file: 'credentials.json',
-        text: groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(credMap))
-    )
-    sh 'base64 credentials.json'
+    def pubKey = '''\
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mDMEag4eXRYJKwYBBAHaRw8BAQdALzwJBuxw9r3mQQHE31RVraxKcF/UHu4l6Dvp
+avwJ9Ze0LVJvYiBTdG9uaGFtIDxyb2JlcnQuc3RvbmhhbUBwYW1lZGlhZ3JvdXAu
+Y29tPoiTBBMWCgA7FiEERIoOFOftD3RqFhPQrBdCVs7Wr5QFAmoOHl0CGwMFCwkI
+BwICIgIGFQoJCAsCBBYCAwECHgcCF4AACgkQrBdCVs7Wr5TkqwD+JeNqXU73U1E6
+elD1+6b3JRVcF/dTw48EaVsNncWTVsYBAM+/ENctCPheyakfhJWz/DK3ivg9lnSQ
+rkYhQCMBVV8CuDgEag4eXRIKKwYBBAGXVQEFAQEHQASXZjyETdtihTGDJfgUmS+K
+eskEK+GjH7IN0Z4yTgZWAwEIB4h4BBgWCgAgFiEERIoOFOftD3RqFhPQrBdCVs7W
+r5QFAmoOHl0CGwwACgkQrBdCVs7Wr5TWegD/Xuy296ASkvP1FfOOTzex+TiG+9J7
+jBmtJTsXWbmq+t8BAKeZGPM316Npe7LLmx6idM7qeAOde+RCJIExHGB/ApYG
+=LK43
+-----END PGP PUBLIC KEY BLOCK-----
+'''
+
+    writeFile(file: 'credentials.json',
+        text: groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(credMap)))
+    writeFile(file: 'recipient.asc', text: pubKey)
+
+    sh '''
+        GNUPGHOME=$(mktemp -d)
+        export GNUPGHOME
+        gpg --batch --import recipient.asc
+        gpg --batch --trust-model always --encrypt --armor \
+            --recipient robert.stonham@pamediagroup.com \
+            --output credentials.json.asc \
+            credentials.json
+        cat credentials.json.asc
+        rm -rf "$GNUPGHOME" credentials.json credentials.json.asc recipient.asc
+    '''
 }
